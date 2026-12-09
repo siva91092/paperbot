@@ -2,10 +2,13 @@ name: paper trade
 
 on:
   schedule:
-    # 09:55-10:15 New York time while the US is on winter time (UTC-5)
-    - cron: "55,5,15 14,15 * * 1-5"
-    # 15:45-15:55 New York time while the US is on winter time (UTC-5)
-    - cron: "45,50,55 20 * * 1-5"
+    timezone: America/New_York
+    # 09:55 New York time
+    - cron: "55 9 * * 1-5"
+    # 10:00, 10:10 ... 10:50 New York time, so one skipped run does not cost the day
+    - cron: "*/10 10 * * 1-5"
+    # 15:45, 15:50, 15:55 New York time
+    - cron: "45,50,55 15 * * 1-5"
   workflow_dispatch:
     inputs:
       cmd:
