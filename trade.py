@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SPY 0DTE credit spread paper bot for Alpaca. Runs itself on a schedule.
 
-Commands: auto (what the schedule runs), plan, enter, status, close, stop, report.
+Commands: auto (what the schedule runs), plan, enter, status, close, stop, report, watch.
 Use "enter --force" or "close --force" to ignore the time windows.
 Keys come from the APCA_API_KEY_ID and APCA_API_SECRET_KEY environment variables.
 """
@@ -228,7 +228,7 @@ def cmd_enter(force=False):
     if not force and not (dt.time(9, 55) <= t.time() <= dt.time(13, 0)):
         print("outside the entry window 09:55-13:00 ET - nothing sent")
         return
-    if open_spread() or today_traded():
+    if not force and (open_spread() or today_traded()):
         print("already traded today - nothing sent")
         return
     px, mid_px = spot()
@@ -272,25 +272,15 @@ def cmd_enter(force=False):
     credit = abs(fill)
     print("FILLED at %.2f credit ($%.0f)" % (credit, credit * 100))
 
-    # resting stop: buy the spread back for credit + $0.35
-    stop_lim = round(credit + STOP_LOSS / 100, 2)
-    s = post("/v2/orders", {
-        "qty": str(QTY), "type": "limit", "time_in_force": "day",
-        "order_class": "mleg", "limit_price": "%.2f" % stop_lim,
-        "legs": [{"symbol": short, "ratio_qty": "1", "side": "buy",
-                  "position_intent": "buy_to_close"},
-                 {"symbol": long, "ratio_qty": "1", "side": "sell",
-                  "position_intent": "sell_to_close"}]})
-    s = get("/v2/orders/" + s["id"])
-    if s["status"] in ("rejected", "canceled", "expired"):
-        print("WARNING: the stop order was %s (%s). Run: python3 trade.py stop"
-              % (s["status"], s.get("reject_reason")))
-    else:
-        print("stop placed: buy back at %.2f (max loss $%.0f), order %s"
-              % (stop_lim, STOP_LOSS, s["status"]))
+    # Alpaca does not take a stop order on a spread, so the stop is checked on
+    # every scheduled run instead (see cmd_watch). A resting buy limit would
+    # fill at once, because it is a buy at any price up to the limit.
+    stop_px = round(credit + STOP_LOSS / 100, 2)
     eq = get("/v2/account")["equity"]
     log([t.isoformat(timespec="seconds"), "enter", short, long, "%.2f" % credit, "",
-         "", eq, "stop %s at %.2f" % (s["id"][:8], stop_lim)])
+         "", eq, "stop at %.2f, checked each run" % stop_px])
+    print("stop level %.2f (max loss $%.0f) - checked on every run"
+          % (stop_px, STOP_LOSS))
 
 
 def cmd_status():
@@ -401,6 +391,50 @@ def cmd_report():
     print("equity now $%s" % get("/v2/account")["equity"])
 
 
+def parse_occ(sym):
+    kind = "call" if sym[-9] == "C" else "put"
+    exp = "20%s-%s-%s" % (sym[3:5], sym[5:7], sym[7:9])
+    return exp, kind, int(sym[-8:]) / 1000.0
+
+
+def last_enter():
+    if not os.path.exists(LOG):
+        return None
+    for r in reversed(list(csv.DictReader(open(LOG)))):
+        if r["action"] == "enter":
+            return r
+    return None
+
+
+def cmd_watch():
+    """The stop: close the spread when buying it back costs credit + $35."""
+    pos = open_spread()
+    if not pos:
+        print("no spread open - nothing to check")
+        return
+    row = last_enter()
+    if not row or not row.get("short"):
+        print("no entry in the log - cannot check the stop")
+        return
+    credit = float(row["credit"])
+    short, long = row["short"], row["long"]
+    exp, kind, ks = parse_occ(short)
+    ch = chain(exp, kind)
+    cs, cl = mid(ch, ks), mid(ch, parse_occ(long)[2])
+    if cs is None or cl is None:
+        print("no quotes right now - cannot check the stop")
+        return
+    cost = cs - cl
+    stop_px = credit + STOP_LOSS / 100
+    print("entry credit %.2f | cost to close now %.2f | stop %.2f"
+          % (credit, cost, stop_px))
+    if cost >= stop_px:
+        print("STOP HIT - closing now")
+        cmd_close()
+    else:
+        print("stop not hit - hold")
+
+
 def cmd_auto():
     """What the scheduled job runs: decide from the clock, do one thing, stop."""
     t = now_et()
@@ -414,13 +448,13 @@ def cmd_auto():
             return
         cmd_enter()
         return
+    if not open_spread():
+        print("no spread open - nothing to do")
+        return
     if dt.time(15, 45) <= t.time() <= dt.time(15, 58):
-        if not open_spread():
-            print("no spread open - nothing to do")
-            return
         cmd_close()
         return
-    print("outside the entry and close windows - nothing to do")
+    cmd_watch()
 
 
 if __name__ == "__main__":
@@ -432,4 +466,4 @@ if __name__ == "__main__":
     else:
         {"plan": cmd_plan, "enter": cmd_enter, "status": cmd_status,
          "close": cmd_close, "stop": cmd_stop, "report": cmd_report,
-         "auto": cmd_auto}[cmd]()
+         "auto": cmd_auto, "watch": cmd_watch}[cmd]()
