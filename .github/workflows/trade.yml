@@ -1,0 +1,48 @@
+name: paper trade
+
+on:
+  schedule:
+    # 09:55-10:15 New York time while the US is on winter time (UTC-5)
+    - cron: "55,5,15 14,15 * * 1-5"
+    # 15:45-15:55 New York time while the US is on winter time (UTC-5)
+    - cron: "45,50,55 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      cmd:
+        description: "command to run (auto, plan, status, close --force, report)"
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paperbot
+  cancel-in-progress: false
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the bot
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+          PAPER_LOG: paper_log.csv
+          CMD: ${{ github.event.inputs.cmd || 'auto' }}
+        run: python3 trade.py $CMD
+
+      - name: Save the trade log
+        if: always()
+        run: |
+          git config user.name paperbot
+          git config user.email paperbot@users.noreply.github.com
+          git add -A paper_log.csv 2>/dev/null || true
+          git diff --staged --quiet || git commit -m "log $(date -u +%F)"
+          git push
