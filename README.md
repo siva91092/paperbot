@@ -1,13 +1,27 @@
 # Paper trading bot — setup from a phone
 
 This runs the SPY 0DTE credit spread test on your Alpaca paper account.
-It runs on GitHub's servers. Your laptop can stay off. You do not need to send a message each day.
+It runs on GitHub's servers. Your laptop can stay off and closed. You do not need to
+send a message each day.
 
-It runs twice on each trading day, New York time:
-- about 09:55 — opens one spread
-- about 15:45 — closes it
+## The two jobs
 
-The $35 stop is a real order at Alpaca, so it works even if a run is late.
+**1. `paper trade - open and close`** (`trade.yml`)
+- about 09:55 New York — opens one spread
+- about 15:45 New York — closes it
+
+**2. `paper trade - watch and log`** (`watch.yml`)
+- every 5 minutes from 10:00 to 15:55 New York
+- writes the open profit or loss to `pnl_log.csv`
+- closes the spread at once if the stop is hit
+
+The stop is not a resting order, because Alpaca does not take a stop order on a spread.
+The watch job checks the stop every 5 minutes instead.
+
+## The two files it writes
+- `paper_log.csv` — one row when a spread opens, one row when it closes, with the P/L.
+- `pnl_log.csv` — one row every 5 minutes while a spread is open: credit, cost to close,
+  open P/L, the stop level and what it did.
 
 ## What you need
 - A GitHub account (free).
@@ -23,11 +37,14 @@ The $35 stop is a real order at Alpaca, so it works even if a run is late.
 2. Upload `trade.py` (download it from this chat first).
 3. Tap **Commit changes**.
 
-## Step 3 — add the schedule
-1. Tap **Add file** → **Create new file**.
-2. In the file name box type exactly: `.github/workflows/trade.yml`
-3. Paste the content of `workflow-trade.yml` (also in this chat).
-4. Tap **Commit changes**.
+## Step 3 — add the two schedules
+For each file below: tap **Add file** → **Create new file**, type the exact name in the
+file name box, paste the content, then tap **Commit changes**.
+
+| File name | Content |
+| --- | --- |
+| `.github/workflows/trade.yml` | `workflow-trade.yml` from this chat |
+| `.github/workflows/watch.yml` | `workflow-watch.yml` from this chat |
 
 ## Step 4 — add your keys
 1. In the repository tap **Settings** → **Secrets and variables** → **Actions**.
@@ -39,23 +56,24 @@ The $35 stop is a real order at Alpaca, so it works even if a run is late.
 The keys are stored encrypted by GitHub. They are not in the code.
 
 ## Step 5 — test it now
-1. Tap the **Actions** tab → **paper trade** → **Run workflow**.
+1. Tap the **Actions** tab → **paper trade - open and close** → **Run workflow**.
 2. In the box type `status` and tap **Run workflow**.
 3. Open the run and read the output. It must show `equity $300`.
 
 ## After that
-- You do not need to do anything. The schedule runs by itself.
+- You do not need to do anything. The schedules run by themselves.
 - To see the result, open **Actions** and read the last run.
-- To see the month so far, run the workflow with `report`.
-- To close a trade by hand, run the workflow with `close --force`.
+- To see the month so far, run the first workflow with `report`.
+- To close a trade by hand, run the first workflow with `close --force`.
 
-## Two things to know
+## Three things to know
 - GitHub can start a run a few minutes late. The bot checks the clock itself and
   does nothing if it is outside the entry or close window.
-- The times above are for winter time. After 8 March 2027, change `14,15` to `13,14`
-  and `20` to `19` in the schedule lines of `trade.yml`.
+- GitHub's free plan gives 2,000 minutes a month for a private repository. The watch
+  job uses about 1,200 of them. If you run out, change `*/5` to `*/10` in `watch.yml`.
+- The times above are for winter time. After 8 March 2027, change `14` to `13`,
+  `15-20` to `14-19` and `20` to `19` in the schedule lines.
 
 ## If something goes wrong
 - A failed run sends you an email from GitHub.
-- The trade log is saved in the repository as `paper_log.csv`.
 - Your Alpaca dashboard always shows the true balance and any open position.
