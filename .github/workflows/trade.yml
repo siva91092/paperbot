@@ -3,12 +3,10 @@ name: paper trade
 on:
   # Times are UTC. New York is UTC-5 in winter, so 14:55 UTC = 09:55 New York.
   schedule:
-    # 09:55 New York
+    # 09:55 New York: open the spread
     - cron: "55 14 * * 1-5"
-    # 10:00, 10:10 ... 10:50 New York, so one skipped run does not cost the day
-    - cron: "*/10 15 * * 1-5"
-    # 15:45, 15:50, 15:55 New York
-    - cron: "45,50,55 20 * * 1-5"
+    # 10:00 to 15:50 New York, every 10 minutes: check the stop, close at 15:45
+    - cron: "*/10 15-20 * * 1-5"
   workflow_dispatch:
     inputs:
       cmd:
