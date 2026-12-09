@@ -220,7 +220,7 @@ def cmd_plan():
           % (credit, credit * 100, (WIDTH - credit) * 100, credit + STOP_LOSS / 100, STOP_LOSS))
 
 
-def cmd_enter():
+def cmd_enter(force=False):
     t = now_et()
     if not get("/v2/clock")["is_open"]:
         print("market is closed - nothing sent")
