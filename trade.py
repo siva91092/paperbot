@@ -2,6 +2,7 @@
 """SPY 0DTE credit spread paper bot for Alpaca. Runs itself on a schedule.
 
 Commands: auto (what the schedule runs), plan, enter, status, close, stop, report.
+Use "enter --force" or "close --force" to ignore the time windows.
 Keys come from the APCA_API_KEY_ID and APCA_API_SECRET_KEY environment variables.
 """
 import json, os, urllib.request, urllib.error, urllib.parse
@@ -224,7 +225,7 @@ def cmd_enter():
     if not get("/v2/clock")["is_open"]:
         print("market is closed - nothing sent")
         return
-    if not (dt.time(9, 55) <= t.time() <= dt.time(13, 0)):
+    if not force and not (dt.time(9, 55) <= t.time() <= dt.time(13, 0)):
         print("outside the entry window 09:55-13:00 ET - nothing sent")
         return
     if open_spread() or today_traded():
@@ -426,6 +427,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "close" and "--force" in sys.argv:
         cmd_close(force=True)
+    elif cmd == "enter" and "--force" in sys.argv:
+        cmd_enter(force=True)
     else:
         {"plan": cmd_plan, "enter": cmd_enter, "status": cmd_status,
          "close": cmd_close, "stop": cmd_stop, "report": cmd_report,
