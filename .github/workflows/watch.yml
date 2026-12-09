@@ -3,12 +3,13 @@ name: paper trade - watch and log
 on:
   # Times are UTC. New York is UTC-5 in winter, so 15:00 UTC = 10:00 New York.
   schedule:
-    # Every 5 minutes from 10:00 to 15:55 New York: record the P/L, check the stop
-    - cron: "*/5 15-20 * * 1-5"
+    # Every 1 hour from 10:00 to 16:00 New York: record the P/L, check the stop
+    - cron: "0 15-21 * * 1-5"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: paperbot
@@ -42,3 +43,17 @@ jobs:
           git diff --staged --quiet || git commit -m "pnl $(date -u +%F)"
           git pull --rebase --autostash || true
           git push
+
+      - name: Turn off this hourly job after the 4PM run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          now=$(TZ=America/New_York date +%H%M)
+          if [ "$now" -ge 1600 ]; then
+            curl -sS -X PUT \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/watch.yml/disable"
+            echo "hourly job turned off after the 4PM run"
+          fi
