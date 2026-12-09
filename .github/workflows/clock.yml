@@ -1,12 +1,12 @@
 name: clock test
 
 # A small test workflow, only to see if GitHub's clock starts a job by itself.
-# It runs every 5 minutes from 21:00 to 23:55 UTC today (4PM to 6:55PM New York).
+# It runs every 5 minutes from 20:00 to 23:55 UTC today (3PM to 6:55PM New York).
 # Delete this file when the test is done.
 
 on:
   schedule:
-    - cron: "*/5 21-23 * * *"
+    - cron: "*/5 20-23 * * *"
   workflow_dispatch:
 
 permissions:
