@@ -407,7 +407,7 @@ def cmd_auto():
     if not get("/v2/clock")["is_open"]:
         print("market closed - nothing to do")
         return
-    if dt.time(9, 55) <= t.time() <= dt.time(10, 20):
+    if dt.time(9, 55) <= t.time() <= dt.time(10, 50):
         if open_spread() or today_traded():
             print("already traded today - nothing to do")
             return
