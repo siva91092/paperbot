@@ -443,7 +443,7 @@ def cmd_watch():
 
 
 def cmd_track():
-    """Every 5 minutes: write the open spread's P/L to its own file.
+    """Every scheduled run: write the open spread's P/L to its own file.
     Close the spread at once if the stop is hit."""
     pos = open_spread()
     if not pos:
