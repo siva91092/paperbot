@@ -1,8 +1,4 @@
-#!/usr/bin/env python3
-"""SPY 0DTE credit spread paper bot for Alpaca. Runs itself on a schedule.
-
-Commands: auto (what the schedule runs), plan, enter, status, close, stop, report, watch.
-Use "enter --force" or "close --force" to ignore the time windows.
+"""SPY 0DTE credit spread paper bot for Alpaca. One file, standard library only.
 Keys come from the APCA_API_KEY_ID and APCA_API_SECRET_KEY environment variables.
 """
 import json, os, urllib.request, urllib.error, urllib.parse
@@ -71,6 +67,7 @@ WIDTH = 1.0            # dollars
 STOP_LOSS = 35.0       # dollars of loss per spread
 QTY = 1
 LOG = os.environ.get("PAPER_LOG", "files/paper_log.csv")
+PNL = os.environ.get("PAPER_PNL", "files/pnl_log.csv")
 
 
 # ---------------------------------------------------------------- helpers
@@ -172,6 +169,16 @@ def log(row):
         w.writerow(row)
 
 
+def log_pnl(row):
+    new = not os.path.exists(PNL)
+    with open(PNL, "a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["stamp", "short", "long", "credit", "cost_to_close",
+                        "open_pnl", "stop", "equity", "action"])
+        w.writerow(row)
+
+
 def wait_fill(oid, secs=45):
     end = time.time() + secs
     while time.time() < end:
@@ -225,8 +232,8 @@ def cmd_enter(force=False):
     if not get("/v2/clock")["is_open"]:
         print("market is closed - nothing sent")
         return
-    if not force and not (dt.time(9, 55) <= t.time() <= dt.time(13, 0)):
-        print("outside the entry window 09:55-13:00 ET - nothing sent")
+    if not force and not (dt.time(9, 55) <= t.time() <= dt.time(10, 50)):
+        print("outside the entry window 09:55-10:50 ET - nothing sent")
         return
     if not force and (open_spread() or today_traded()):
         print("already traded today - nothing sent")
@@ -325,7 +332,7 @@ def cmd_stop():
     print("stop at %.2f -> %s %s" % (lim, s["status"], s.get("reject_reason") or ""))
 
 
-def cmd_close(force=False):
+def cmd_close(force=False, note="manual close"):
     pos = open_spread()
     if not pos:
         print("no spread open - nothing to close")
@@ -373,7 +380,7 @@ def cmd_close(force=False):
     eq = get("/v2/account")["equity"]
     print("CLOSED at %.2f debit, P/L $%.0f, equity $%s" % (debit, pnl, eq))
     log([now_et().isoformat(timespec="seconds"), "close", short["symbol"], long["symbol"],
-         "", "%.2f" % debit, "%.0f" % pnl, eq, "manual close"])
+         "", "%.2f" % debit, "%.0f" % pnl, eq, note])
 
 
 def cmd_report():
@@ -430,9 +437,42 @@ def cmd_watch():
           % (credit, cost, stop_px))
     if cost >= stop_px:
         print("STOP HIT - closing now")
-        cmd_close()
+        cmd_close(force=True, note="stop hit")
     else:
         print("stop not hit - hold")
+
+
+def cmd_track():
+    """Every 5 minutes: write the open spread's P/L to its own file.
+    Close the spread at once if the stop is hit."""
+    pos = open_spread()
+    if not pos:
+        print("no spread open - nothing to record")
+        return
+    row = last_enter()
+    if not row or not row.get("short"):
+        print("no entry in the log - cannot record the P/L")
+        return
+    credit = float(row["credit"])
+    short, long = row["short"], row["long"]
+    exp, kind, ks = parse_occ(short)
+    ch = chain(exp, kind)
+    cs, cl = mid(ch, ks), mid(ch, parse_occ(long)[2])
+    if cs is None or cl is None:
+        print("no quotes right now - nothing recorded")
+        return
+    cost = round(cs - cl, 2)
+    stop_px = round(credit + STOP_LOSS / 100, 2)
+    pnl = round((credit - cost) * 100)
+    eq = get("/v2/account")["equity"]
+    act = "stop hit" if cost >= stop_px else "hold"
+    log_pnl([now_et().isoformat(timespec="seconds"), short, long, "%.2f" % credit,
+             "%.2f" % cost, "%.0f" % pnl, "%.2f" % stop_px, eq, act])
+    print("credit %.2f | cost now %.2f | open P/L $%.0f | stop %.2f -> %s"
+          % (credit, cost, pnl, stop_px, act))
+    if act == "stop hit":
+        print("STOP HIT - closing now")
+        cmd_close(force=True, note="stop hit")
 
 
 def cmd_auto():
@@ -466,4 +506,4 @@ if __name__ == "__main__":
     else:
         {"plan": cmd_plan, "enter": cmd_enter, "status": cmd_status,
          "close": cmd_close, "stop": cmd_stop, "report": cmd_report,
-         "auto": cmd_auto, "watch": cmd_watch}[cmd]()
+         "auto": cmd_auto, "watch": cmd_watch, "track": cmd_track}[cmd]()
