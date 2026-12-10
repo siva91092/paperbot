@@ -1,12 +1,9 @@
 name: paper trade - open and close
 
 on:
-  # Times are UTC. New York is UTC-5 in winter, so 14:55 UTC = 09:55 New York.
-  schedule:
-    # 09:55 New York: open the spread
-    - cron: "55 14 * * 1-5"
-    # 15:45 New York: close the spread
-    - cron: "45 20 * * 1-5"
+  # No GitHub clock on purpose: GitHub's own schedule never fired on this repo.
+  # cron-job.org rings the doorbell instead, every 2 minutes from 09:56 to 15:58
+  # New York time on weekdays.
   workflow_dispatch:
     inputs:
       cmd:
