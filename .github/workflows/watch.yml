@@ -1,10 +1,8 @@
 name: paper trade - watch and log
 
 on:
-  # Times are UTC. New York is UTC-5 in winter, so 15:00 UTC = 10:00 New York.
-  schedule:
-    # Every 5 minutes from 10:00 to 15:55 New York: record the P/L, check the stop
-    - cron: "*/5 15-20 * * 1-5"
+  # No clock and no schedule: trade.yml does everything now, every 2 minutes.
+  # This file stays switched off and is kept only for the old P/L recording.
   workflow_dispatch:
 
 permissions:
@@ -44,17 +42,4 @@ jobs:
           git pull --rebase --autostash || true
           git push
 
-      - name: Turn this job off after the last run today
-        if: always() && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          now=$(TZ=America/New_York date +%H%M)
-          day=$(TZ=America/New_York date +%F)
-          if [ "$now" -ge 1600 ] || [ "$day" != "2026-12-09" ]; then
-            curl -sS -X PUT \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/watch.yml/disable"
-            echo "job turned off after the last run today"
           fi
