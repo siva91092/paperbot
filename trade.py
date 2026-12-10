@@ -416,11 +416,14 @@ def last_enter():
 
 def quote_age(short, long):
     """Say how old the option quotes are - old quotes make the stop fire late."""
-    snap = get("/v1beta1/options/snapshots/SPY", base=DATA,
-                   params={"symbols": short + "," + long}).get("snapshots", {})
+    try:
+        q = get("/v1beta1/options/snapshots", base=DATA,
+                    params={"symbols": short + "," + long}).get("snapshots", {})
+    except RuntimeError:
+        q = {}
     ages = []
     for sym in (short, long):
-        t = (snap.get(sym, {}).get("latestQuote") or {}).get("t")
+        t = (q.get(sym, {}).get("latestQuote") or {}).get("t")
         if not t:
             continue
         ts = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
