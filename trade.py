@@ -346,7 +346,8 @@ def cmd_close(force=False, note="manual close"):
     legs = [p for p in get("/v2/positions") if p["symbol"].startswith("SPY")]
     short = [p for p in legs if float(p["qty"]) < 0][0]
     long = [p for p in legs if float(p["qty"]) > 0][0]
-    exp = "20" + short["symbol"][2:8]
+    d = short["symbol"][-15:-9]
+    exp = "20%s-%s-%s" % (d[0:2], d[2:4], d[4:6])
     kind = "put" if short["symbol"][-9] == "P" else "call"
     ch = chain(exp, kind)
     ks = int(short["symbol"][-8:]) / 1000.0
@@ -413,6 +414,26 @@ def last_enter():
     return None
 
 
+def quote_age(short, long):
+    """Say how old the option quotes are - old quotes make the stop fire late."""
+    snap = get("/v1beta1/options/snapshots/SPY", base=DATA,
+                   params={"symbols": short + "," + long}).get("snapshots", {})
+    ages = []
+    for sym in (short, long):
+        t = (snap.get(sym, {}).get("latestQuote") or {}).get("t")
+        if not t:
+            continue
+        ts = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+        ages.append((now_et() - ts).total_seconds() / 60.0)
+    if not ages:
+        print("quote time not given by the broker")
+        return
+    age = max(ages)
+    print("last option quote %.1f min old" % age)
+    if age > 5:
+        print("WARNING: the quotes are %.0f min old - the stop can fire late" % age)
+
+
 def cmd_watch():
     """The stop: close the spread when buying it back costs credit + $35."""
     pos = open_spread()
@@ -435,6 +456,7 @@ def cmd_watch():
     stop_px = credit + STOP_LOSS / 100
     print("entry credit %.2f | cost to close now %.2f | stop %.2f"
           % (credit, cost, stop_px))
+    quote_age(short, long)
     if cost >= stop_px:
         print("STOP HIT - closing now")
         cmd_close(force=True, note="stop hit")
