@@ -18,3 +18,4 @@ stamp,action,short,long,credit,debit,pnl,equity,note
 2026-12-24T09:56:14-05:00,enter,SPY261224P00738000,SPY261224P00737000,0.23,,,219.78,"stop at 0.58, checked each run"
 2026-12-28T09:56:13-05:00,enter,SPY261228P00735000,SPY261228P00734000,0.27,,,238.57,"stop at 0.62, checked each run"
 2026-12-29T09:56:15-05:00,enter,SPY261229C00739000,SPY261229C00740000,0.24,,,262.4,"stop at 0.59, checked each run"
+2026-12-30T09:56:13-05:00,enter,SPY261230C00738000,SPY261230C00739000,0.16,,,285.19,"stop at 0.51, checked each run"
